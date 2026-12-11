@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- TargetFramework and the Marten package reference come from ../../Directory.Build.props -->
+  <PropertyGroup>
+    <RootNamespace>SnapshotIdentityRepro</RootNamespace>
+  </PropertyGroup>
+</Project>

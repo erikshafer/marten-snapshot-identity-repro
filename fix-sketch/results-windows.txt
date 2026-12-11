@@ -1,0 +1,71 @@
+==> Building with Marten 99.0.0-local.20261211152605
+
+==> Minimal (Marten 99.0.0-local.20261211152605): expected to throw ArgumentNullException at Snapshot<T>()
+Unhandled exception. JasperFx.Events.Projections.InvalidProjectionException: No source-generated dispatcher found for Marten.Events.Aggregation.SingleStreamProjection<StoreCredit, System.Guid>. Conventional Apply/Create/ShouldDelete methods are dispatched by the compile-time JasperFx.Events.SourceGenerator; there is no runtime fallback. The JasperFx.Events source generator DID run over assembly Minimal, so it saw the aggregate StoreCredit and declined it — this is a code-shape problem, not a build configuration one. Most projections do NOT need to be `partial` — neither a self-aggregating type registered via Snapshot<T> / SingleStreamProjection<T> / AggregateStream<T>, nor an aggregation projection subclass, whose dispatcher is generated as a separate type. `partial` is required only where the dispatcher has to be generated into the projection class itself: an EventProjection, or a projection whose conventional methods are instance methods and which has no public parameterless constructor (a DI-activated projection, for instance). The generator reports JFXEVT003 in those cases. Alternatively, override Evolve / EvolveAsync / DetermineAction / DetermineActionAsync directly.
+See https://shared-libs.jasperfx.net/errors/invalid-projection-exception
+   at JasperFx.Events.Aggregation.JasperFxAggregationProjectionBase`4.AssembleAndAssertValidity() in /_/src/JasperFx.Events/Aggregation/JasperFxAggregationProjectionBase.cs:line 716
+   at Marten.Events.Projections.ProjectionOptions.register[T](ProjectionBase source, ProjectionLifecycle lifecycle, Action`1 configureProjection, Action`1 asyncConfiguration) in <marten checkout>\src\Marten\Events\Projections\ProjectionOptions.cs:line 395
+   at Marten.Events.Projections.ProjectionOptions.SingleStreamProjection[T](ProjectionLifecycle lifecycle, Action`1 configureProjection, Action`1 asyncConfiguration) in <marten checkout>\src\Marten\Events\Projections\ProjectionOptions.cs:line 380
+   at Marten.Events.Projections.ProjectionOptions.Snapshot[T](SnapshotLifecycle lifecycle, Action`1 asyncConfiguration) in <marten checkout>\src\Marten\Events\Projections\ProjectionOptions.cs:line 318
+   at Program.<Main>$(String[] args) in C:\Code\marten-snapshot-identity-repro\src\Minimal\Program.cs:line 21
+   at Program.<Main>(String[] args)
+(minimal exited with code -532462766)
+
+==> Variants (Marten 99.0.0-local.20261211152605)
+JasperFx/marten#6275: Snapshot<T>() with identity from Schema.For<T>().Identity(...)
+
+Marten           99.0.0-local.20261211152605
+JasperFx.Events  3.24.1
+.NET             .NET 11.0.1
+OS               Microsoft Windows 10.0.26300 (X64)
+PostgreSQL       19.0 (Debian 19.0-2.pgdg13+1) (localhost:54329)
+
+    Reported in #6275           Actual                                    Evolver  Setup
+A   ArgumentNullException       InvalidProjectionException  ** CHANGED ** no       No Id member, Schema.For<T>().Identity(x => x.CustomerId), then Snapshot<T>(Inline)
+B   Passes                      Passes                      as reported   yes      As A, plus a Guid Id member, no Schema.Identity
+C   ArgumentNullException       InvalidProjectionException  ** CHANGED ** no       Plain mutable class with instance Apply, Schema.For<T>().Identity(x => x.CustomerId), Snapshot<T>(Inline)
+D   Passes                      Passes                      as reported   yes      [Identity] (JasperFx.IdentityAttribute) on CustomerId, no Schema.Identity, Snapshot<T>(Inline)
+E   ArgumentNullException       InvalidOperationException   ** CHANGED ** no       As A, but Snapshot<T>(Inline) registered before Schema.For<T>().Identity(...)
+F   Passes                      Passes                      as reported   yes      Schema.For<T>().Identity(x => x.CustomerId) plus a SingleStreamProjection<T, Guid> class, Projections.Add<>(Inline)
+G   ArgumentNullException       InvalidProjectionException  ** CHANGED ** no       As A, but Snapshot<T>(SnapshotLifecycle.Async)
+H   InvalidProjectionException  InvalidProjectionException  as reported   no       As A, but the Snapshot<T, Guid>(Inline) overload
+I   Passes                      Passes                      as reported   yes      Record with a Guid Id member, Snapshot<T, Guid>(Inline)
+J   Passes                      Passes                      as reported   yes      As H, plus [AggregateIdentity(typeof(Guid))] on the record
+K   ArgumentNullException       Passes                      ** CHANGED ** yes      As A, plus [AggregateIdentity(typeof(Guid))] on the record
+L   ArgumentNullException       Passes                      ** CHANGED ** yes      As A, but LiveStreamAggregation<T>() in place of Snapshot<T>(Inline)
+
+Evolver: whether the JasperFx.Events source generator emitted an evolver for the aggregate type.
+
+--- A: fails at registration with InvalidProjectionException
+JasperFx.Events.Projections.InvalidProjectionException: No source-generated dispatcher found for Marten.Events.Aggregation.SingleStreamProjection<SnapshotIdentityRepro.Variants.CreditA, System.Guid>. Conventional Apply/Create/ShouldDelete methods are dispatched by the compile-time JasperFx.Events.SourceGenerator; there is no runtime fallback. The JasperFx.Events source generator DID run over assembly Variants, so it saw the aggregate SnapshotIdentityRepro.Variants.CreditA [...] (--trace for all of it)
+   at JasperFx.Events.Aggregation.JasperFxAggregationProjectionBase`4.AssembleAndAssertValidity() in /_/src/JasperFx.Events/Aggregation/JasperFxAggregationProjectionBase.cs:line 716
+   at Marten.Events.Projections.ProjectionOptions.register[T](ProjectionBase source, ProjectionLifecycle lifecycle, Action`1 configureProjection, Action`1 asyncConfiguration) in <marten checkout>\src\Marten\Events\Projections\ProjectionOptions.cs:line 395
+   at Marten.Events.Projections.ProjectionOptions.SingleStreamProjection[T](ProjectionLifecycle lifecycle, Action`1 configureProjection, Action`1 asyncConfiguration) in <marten checkout>\src\Marten\Events\Projections\ProjectionOptions.cs:line 380
+   at Marten.Events.Projections.ProjectionOptions.Snapshot[T](SnapshotLifecycle lifecycle, Action`1 asyncConfiguration) in <marten checkout>\src\Marten\Events\Projections\ProjectionOptions.cs:line 318
+
+--- C: fails at registration with InvalidProjectionException
+JasperFx.Events.Projections.InvalidProjectionException: No source-generated dispatcher found for Marten.Events.Aggregation.SingleStreamProjection<SnapshotIdentityRepro.Variants.CreditC, System.Guid>. Conventional Apply/Create/ShouldDelete methods are dispatched by the compile-time JasperFx.Events.SourceGenerator; there is no runtime fallback. The JasperFx.Events source generator DID run over assembly Variants, so it saw the aggregate SnapshotIdentityRepro.Variants.CreditC [...] (--trace for all of it)
+   at JasperFx.Events.Aggregation.JasperFxAggregationProjectionBase`4.AssembleAndAssertValidity() in /_/src/JasperFx.Events/Aggregation/JasperFxAggregationProjectionBase.cs:line 716
+   at Marten.Events.Projections.ProjectionOptions.register[T](ProjectionBase source, ProjectionLifecycle lifecycle, Action`1 configureProjection, Action`1 asyncConfiguration) in <marten checkout>\src\Marten\Events\Projections\ProjectionOptions.cs:line 395
+   at Marten.Events.Projections.ProjectionOptions.SingleStreamProjection[T](ProjectionLifecycle lifecycle, Action`1 configureProjection, Action`1 asyncConfiguration) in <marten checkout>\src\Marten\Events\Projections\ProjectionOptions.cs:line 380
+   at Marten.Events.Projections.ProjectionOptions.Snapshot[T](SnapshotLifecycle lifecycle, Action`1 asyncConfiguration) in <marten checkout>\src\Marten\Events\Projections\ProjectionOptions.cs:line 318
+
+--- E: fails at registration with InvalidOperationException
+System.InvalidOperationException: Could not determine the identity type of aggregate SnapshotIdentityRepro.Variants.CreditE. Give it an Id member or an [Identity] member, call Schema.For<CreditE>().Identity(...) before this registration, or use Snapshot<CreditE, TId>().
+   at Marten.Events.Projections.ProjectionOptions.SingleStreamProjection[T](ProjectionLifecycle lifecycle, Action`1 configureProjection, Action`1 asyncConfiguration) in <marten checkout>\src\Marten\Events\Projections\ProjectionOptions.cs:line 374
+   at Marten.Events.Projections.ProjectionOptions.Snapshot[T](SnapshotLifecycle lifecycle, Action`1 asyncConfiguration) in <marten checkout>\src\Marten\Events\Projections\ProjectionOptions.cs:line 318
+
+--- G: fails at registration with InvalidProjectionException
+JasperFx.Events.Projections.InvalidProjectionException: No source-generated dispatcher found for Marten.Events.Aggregation.SingleStreamProjection<SnapshotIdentityRepro.Variants.CreditG, System.Guid>. Conventional Apply/Create/ShouldDelete methods are dispatched by the compile-time JasperFx.Events.SourceGenerator; there is no runtime fallback. The JasperFx.Events source generator DID run over assembly Variants, so it saw the aggregate SnapshotIdentityRepro.Variants.CreditG [...] (--trace for all of it)
+   at JasperFx.Events.Aggregation.JasperFxAggregationProjectionBase`4.AssembleAndAssertValidity() in /_/src/JasperFx.Events/Aggregation/JasperFxAggregationProjectionBase.cs:line 716
+   at Marten.Events.Projections.ProjectionOptions.register[T](ProjectionBase source, ProjectionLifecycle lifecycle, Action`1 configureProjection, Action`1 asyncConfiguration) in <marten checkout>\src\Marten\Events\Projections\ProjectionOptions.cs:line 395
+   at Marten.Events.Projections.ProjectionOptions.SingleStreamProjection[T](ProjectionLifecycle lifecycle, Action`1 configureProjection, Action`1 asyncConfiguration) in <marten checkout>\src\Marten\Events\Projections\ProjectionOptions.cs:line 380
+   at Marten.Events.Projections.ProjectionOptions.Snapshot[T](SnapshotLifecycle lifecycle, Action`1 asyncConfiguration) in <marten checkout>\src\Marten\Events\Projections\ProjectionOptions.cs:line 318
+
+--- H: fails at registration with InvalidProjectionException
+JasperFx.Events.Projections.InvalidProjectionException: No source-generated dispatcher found for Marten.Events.Aggregation.SingleStreamProjection<SnapshotIdentityRepro.Variants.CreditH, System.Guid>. Conventional Apply/Create/ShouldDelete methods are dispatched by the compile-time JasperFx.Events.SourceGenerator; there is no runtime fallback. The JasperFx.Events source generator DID run over assembly Variants, so it saw the aggregate SnapshotIdentityRepro.Variants.CreditH [...] (--trace for all of it)
+   at JasperFx.Events.Aggregation.JasperFxAggregationProjectionBase`4.AssembleAndAssertValidity() in /_/src/JasperFx.Events/Aggregation/JasperFxAggregationProjectionBase.cs:line 716
+   at Marten.Events.Projections.ProjectionOptions.register[T](ProjectionBase source, ProjectionLifecycle lifecycle, Action`1 configureProjection, Action`1 asyncConfiguration) in <marten checkout>\src\Marten\Events\Projections\ProjectionOptions.cs:line 395
+   at Marten.Events.Projections.ProjectionOptions.Snapshot[T,TId](SnapshotLifecycle lifecycle, Action`1 configureProjection, Action`1 asyncConfiguration) in <marten checkout>\src\Marten\Events\Projections\ProjectionOptions.cs:line 299
+
+7 of 12 variants round-trip the document. 6 of 12 behave as JasperFx/marten#6275 reports.

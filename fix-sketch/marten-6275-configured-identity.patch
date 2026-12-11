@@ -1,0 +1,38 @@
+diff --git a/src/Marten/Events/Projections/ProjectionOptions.cs b/src/Marten/Events/Projections/ProjectionOptions.cs
+index 08429ee..664b2fc 100644
+--- a/src/Marten/Events/Projections/ProjectionOptions.cs
++++ b/src/Marten/Events/Projections/ProjectionOptions.cs
+@@ -13,6 +13,7 @@ using JasperFx.Events.Subscriptions;
+ using Marten.Events.Aggregation;
+ using Marten.Events.Fetching;
+ using Marten.Internal.OpenTelemetry;
++using Marten.Exceptions;
+ using Marten.Schema;
+ using Marten.Subscriptions;
+ using Microsoft.Extensions.Logging;
+@@ -356,7 +357,24 @@ public class ProjectionOptions: ProjectionGraph<IProjection, IDocumentOperations
+         // Make sure there's a DocumentMapping for the aggregate before its identity is read off one
+         _options.Schema.For<T>();
+ 
+-        var identityType = new DocumentMapping(typeof(T), _options).IdType;
++        // Read the identity off the configured mapping, so Schema.For<T>().Identity(...) is honoured,
++        // and fail with a message that names the problem when no identity can be found.
++        Type? identityType;
++        try
++        {
++            identityType = _options.Storage.Build(typeof(T), _options).IdType;
++        }
++        catch (InvalidDocumentException)
++        {
++            identityType = null;
++        }
++
++        if (identityType == null)
++        {
++            throw new InvalidOperationException(
++                $"Could not determine the identity type of aggregate {typeof(T).FullNameInCode()}. Give it an Id member or an [Identity] member, call Schema.For<{typeof(T).Name}>().Identity(...) before this registration, or use Snapshot<{typeof(T).Name}, TId>().");
++        }
++
+         var source = typeof(SingleStreamProjection<,>).CloseAndBuildAs<ProjectionBase>(typeof(T), identityType);
+ 
+         return register<T>(source, lifecycle, configureProjection, asyncConfiguration);

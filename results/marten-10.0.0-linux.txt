@@ -1,0 +1,83 @@
+==> Minimal (Marten 10.0.0)
+Unhandled exception. System.ArgumentNullException: Value cannot be null.
+   at System.RuntimeType.MakeGenericType(Type[] typeArguments)
+   at JasperFx.Core.Reflection.TypeExtensions.CloseAndBuildAs[T](Type openType, Type[] parameterTypes) in /_/src/JasperFx/Core/Reflection/TypeExtensions.cs:line 416
+   at Marten.Events.Projections.ProjectionOptions.SingleStreamProjection[T](ProjectionLifecycle lifecycle, Action`1 configureProjection, Action`1 asyncConfiguration) in /_/src/Marten/Events/Projections/ProjectionOptions.cs:line 360
+   at Marten.Events.Projections.ProjectionOptions.Snapshot[T](SnapshotLifecycle lifecycle, Action`1 asyncConfiguration) in /_/src/Marten/Events/Projections/ProjectionOptions.cs:line 317
+   at Program.<Main>$(String[] args) in /work/src/Minimal/Program.cs:line 21
+   at Program.<Main>(String[] args)
+
+==> Variants (Marten 10.0.0)
+JasperFx/marten#6275: Snapshot<T>() with identity from Schema.For<T>().Identity(...)
+
+Marten           10.0.0
+JasperFx.Events  3.24.0
+.NET             .NET 11.0.1
+OS               Ubuntu 26.04.1 LTS (X64)
+PostgreSQL       19.0 (Debian 19.0-2.pgdg13+1) (postgres:5432)
+
+    Reported in #6275           Actual                                    Evolver  Setup
+A   ArgumentNullException       ArgumentNullException       as reported   no       No Id member, Schema.For<T>().Identity(x => x.CustomerId), then Snapshot<T>(Inline)
+B   Passes                      Passes                      as reported   yes      As A, plus a Guid Id member, no Schema.Identity
+C   ArgumentNullException       ArgumentNullException       as reported   no       Plain mutable class with instance Apply, Schema.For<T>().Identity(x => x.CustomerId), Snapshot<T>(Inline)
+D   Passes                      Passes                      as reported   yes      [Identity] (JasperFx.IdentityAttribute) on CustomerId, no Schema.Identity, Snapshot<T>(Inline)
+E   ArgumentNullException       ArgumentNullException       as reported   no       As A, but Snapshot<T>(Inline) registered before Schema.For<T>().Identity(...)
+F   Passes                      Passes                      as reported   yes      Schema.For<T>().Identity(x => x.CustomerId) plus a SingleStreamProjection<T, Guid> class, Projections.Add<>(Inline)
+G   ArgumentNullException       ArgumentNullException       as reported   no       As A, but Snapshot<T>(SnapshotLifecycle.Async)
+H   InvalidProjectionException  InvalidProjectionException  as reported   no       As A, but the Snapshot<T, Guid>(Inline) overload
+I   Passes                      Passes                      as reported   yes      Record with a Guid Id member, Snapshot<T, Guid>(Inline)
+J   Passes                      Passes                      as reported   yes      As H, plus [AggregateIdentity(typeof(Guid))] on the record
+K   ArgumentNullException       ArgumentNullException       as reported   yes      As A, plus [AggregateIdentity(typeof(Guid))] on the record
+L   ArgumentNullException       ArgumentNullException       as reported   yes      As A, but LiveStreamAggregation<T>() in place of Snapshot<T>(Inline)
+
+Evolver: whether the JasperFx.Events source generator emitted an evolver for the aggregate type.
+
+--- A: fails at registration with ArgumentNullException
+System.ArgumentNullException: Value cannot be null.
+   at System.RuntimeType.MakeGenericType(Type[] typeArguments)
+   at JasperFx.Core.Reflection.TypeExtensions.CloseAndBuildAs[T](Type openType, Type[] parameterTypes) in /_/src/JasperFx/Core/Reflection/TypeExtensions.cs:line 416
+   at Marten.Events.Projections.ProjectionOptions.SingleStreamProjection[T](ProjectionLifecycle lifecycle, Action`1 configureProjection, Action`1 asyncConfiguration) in /_/src/Marten/Events/Projections/ProjectionOptions.cs:line 360
+   at Marten.Events.Projections.ProjectionOptions.Snapshot[T](SnapshotLifecycle lifecycle, Action`1 asyncConfiguration) in /_/src/Marten/Events/Projections/ProjectionOptions.cs:line 317
+
+--- C: fails at registration with ArgumentNullException
+System.ArgumentNullException: Value cannot be null.
+   at System.RuntimeType.MakeGenericType(Type[] typeArguments)
+   at JasperFx.Core.Reflection.TypeExtensions.CloseAndBuildAs[T](Type openType, Type[] parameterTypes) in /_/src/JasperFx/Core/Reflection/TypeExtensions.cs:line 416
+   at Marten.Events.Projections.ProjectionOptions.SingleStreamProjection[T](ProjectionLifecycle lifecycle, Action`1 configureProjection, Action`1 asyncConfiguration) in /_/src/Marten/Events/Projections/ProjectionOptions.cs:line 360
+   at Marten.Events.Projections.ProjectionOptions.Snapshot[T](SnapshotLifecycle lifecycle, Action`1 asyncConfiguration) in /_/src/Marten/Events/Projections/ProjectionOptions.cs:line 317
+
+--- E: fails at registration with ArgumentNullException
+System.ArgumentNullException: Value cannot be null.
+   at System.RuntimeType.MakeGenericType(Type[] typeArguments)
+   at JasperFx.Core.Reflection.TypeExtensions.CloseAndBuildAs[T](Type openType, Type[] parameterTypes) in /_/src/JasperFx/Core/Reflection/TypeExtensions.cs:line 416
+   at Marten.Events.Projections.ProjectionOptions.SingleStreamProjection[T](ProjectionLifecycle lifecycle, Action`1 configureProjection, Action`1 asyncConfiguration) in /_/src/Marten/Events/Projections/ProjectionOptions.cs:line 360
+   at Marten.Events.Projections.ProjectionOptions.Snapshot[T](SnapshotLifecycle lifecycle, Action`1 asyncConfiguration) in /_/src/Marten/Events/Projections/ProjectionOptions.cs:line 317
+
+--- G: fails at registration with ArgumentNullException
+System.ArgumentNullException: Value cannot be null.
+   at System.RuntimeType.MakeGenericType(Type[] typeArguments)
+   at JasperFx.Core.Reflection.TypeExtensions.CloseAndBuildAs[T](Type openType, Type[] parameterTypes) in /_/src/JasperFx/Core/Reflection/TypeExtensions.cs:line 416
+   at Marten.Events.Projections.ProjectionOptions.SingleStreamProjection[T](ProjectionLifecycle lifecycle, Action`1 configureProjection, Action`1 asyncConfiguration) in /_/src/Marten/Events/Projections/ProjectionOptions.cs:line 360
+   at Marten.Events.Projections.ProjectionOptions.Snapshot[T](SnapshotLifecycle lifecycle, Action`1 asyncConfiguration) in /_/src/Marten/Events/Projections/ProjectionOptions.cs:line 317
+
+--- H: fails at registration with InvalidProjectionException
+JasperFx.Events.Projections.InvalidProjectionException: No source-generated dispatcher found for Marten.Events.Aggregation.SingleStreamProjection<SnapshotIdentityRepro.Variants.CreditH, System.Guid>. Conventional Apply/Create/ShouldDelete methods are dispatched by the compile-time JasperFx.Events.SourceGenerator; there is no runtime fallback. The JasperFx.Events source generator DID run over assembly Variants, so it saw the aggregate SnapshotIdentityRepro.Variants.CreditH [...] (--trace for all of it)
+   at JasperFx.Events.Aggregation.JasperFxAggregationProjectionBase`4.AssembleAndAssertValidity() in /_/src/JasperFx.Events/Aggregation/JasperFxAggregationProjectionBase.cs:line 716
+   at Marten.Events.Projections.ProjectionOptions.register[T](ProjectionBase source, ProjectionLifecycle lifecycle, Action`1 configureProjection, Action`1 asyncConfiguration) in /_/src/Marten/Events/Projections/ProjectionOptions.cs:line 377
+   at Marten.Events.Projections.ProjectionOptions.Snapshot[T,TId](SnapshotLifecycle lifecycle, Action`1 configureProjection, Action`1 asyncConfiguration) in /_/src/Marten/Events/Projections/ProjectionOptions.cs:line 298
+
+--- K: fails at registration with ArgumentNullException
+System.ArgumentNullException: Value cannot be null.
+   at System.RuntimeType.MakeGenericType(Type[] typeArguments)
+   at JasperFx.Core.Reflection.TypeExtensions.CloseAndBuildAs[T](Type openType, Type[] parameterTypes) in /_/src/JasperFx/Core/Reflection/TypeExtensions.cs:line 416
+   at Marten.Events.Projections.ProjectionOptions.SingleStreamProjection[T](ProjectionLifecycle lifecycle, Action`1 configureProjection, Action`1 asyncConfiguration) in /_/src/Marten/Events/Projections/ProjectionOptions.cs:line 360
+   at Marten.Events.Projections.ProjectionOptions.Snapshot[T](SnapshotLifecycle lifecycle, Action`1 asyncConfiguration) in /_/src/Marten/Events/Projections/ProjectionOptions.cs:line 317
+
+--- L: fails at registration with ArgumentNullException
+System.ArgumentNullException: Value cannot be null.
+   at System.RuntimeType.MakeGenericType(Type[] typeArguments)
+   at JasperFx.Core.Reflection.TypeExtensions.CloseAndBuildAs[T](Type openType, Type[] parameterTypes) in /_/src/JasperFx/Core/Reflection/TypeExtensions.cs:line 416
+   at Marten.Events.Projections.ProjectionOptions.SingleStreamProjection[T](ProjectionLifecycle lifecycle, Action`1 configureProjection, Action`1 asyncConfiguration) in /_/src/Marten/Events/Projections/ProjectionOptions.cs:line 360
+   at Marten.Events.Projections.ProjectionOptions.LiveStreamAggregation[T](Action`1 asyncConfiguration) in /_/src/Marten/Events/Projections/ProjectionOptions.cs:line 247
+
+5 of 12 variants round-trip the document. 12 of 12 behave as JasperFx/marten#6275 reports.

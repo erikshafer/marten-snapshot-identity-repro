@@ -1,0 +1,28 @@
+<Project>
+  <!--
+    The Marten version is a build property, so every project in this repo uses the same one.
+
+    Override it on the command line with -p:MartenVersion=9.64.0 (or any other version).
+    run.ps1 and run.sh pass it for you. A locally built Marten package can be used the same way:
+    see "Testing a fix" in the README.
+  -->
+  <PropertyGroup>
+    <MartenVersion Condition="'$(MartenVersion)' == ''">10.0.1</MartenVersion>
+
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+
+    <!-- Writes what the JasperFx.Events source generator emitted to obj/<config>/<tfm>/generated -->
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+
+    <!-- Keeps each Marten version's build apart, so switching versions never reuses a stale build -->
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)artifacts/obj/$(MSBuildProjectName)/$(MartenVersion)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)artifacts/bin/$(MSBuildProjectName)/$(MartenVersion)/</BaseOutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Marten" Version="$(MartenVersion)" />
+  </ItemGroup>
+</Project>
